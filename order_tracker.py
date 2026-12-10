@@ -1,7 +1,7 @@
 # ============================================================
 # Keystone Coffee Supply - Order Tracker
-# Written by D. Whitaker, 2023. Last edited "a while ago".
-# Note from Dana's last day: "It mostly works. Good luck!"
+# Written by Jonathan Waidell, 2026. Last edited "Today".
+# Fixed Program and added customer search.
 # ============================================================
 
 TAX = 0.06          # PA sales tax
@@ -21,34 +21,69 @@ inventory = [
     {"item": "French Press",       "stock": 3,  "reorder_at": 5},
 ]
 
+## ----- Calculation Functions -----------
+
+def calculate_order_total(order):
+    """Calculate an order's total after any member discount and sales tax."""
+    subtotal = order["qty"] * order["price"]
+
+    if order["member"]:
+        subtotal *= 1 - DISCOUNT
+
+    return subtotal * (1 + TAX)
+
+
+def find_orders(customer):
+    """Return orders whose customer name contains the search text."""
+    search_text = customer.strip().casefold()
+    if not search_text:
+        return []
+
+    return [
+        order for order in orders
+        if search_text in order["customer"].casefold()
+    ]
+
 # ---------- Daily totals ----------
 grand_total = 0
-for o in orders:
-    subtotal = o["qty"] * o["price"]
-    if o["member"]:
-        total = subtotal - (subtotal * DISCOUNT)
-    else:
-        total = subtotal
-    total = total + total * TAX
-    grand_total = grand_total + total
-    print("Order", o["id"], "-", o["customer"], "- $" + str(round(total, 2)))
+for order in orders:
+    order_total = calculate_order_total(order)
+    grand_total += order_total
+    print("Order", order["id"], "-", order["customer"], "- $" + str(round(order_total, 2)))
 
 print("Grand total: $" + str(round(grand_total, 2)))
-print("Average order: $" + str(round(grand_total / (len(orders)), 2)))
+if orders:
+    average_order = grand_total / len(orders)
+    print("Average order: $" + str(round(average_order, 2)))
+else:
+    print("Average order: $0.00")
+
+# ---------- Customer search ----------
+print()
+print("--- Customer Search ---")
+search_name = "ava"  # Example of a partial, case-insensitive search
+matching_orders = find_orders(search_name)
+print("Search results for:", search_name)
+if matching_orders:
+    for order in matching_orders:
+        order_total = calculate_order_total(order)
+        print("Order", order["id"], "-", order["customer"], "-", order["item"], "- $" + str(round(order_total, 2)))
+else:
+    print("No matching orders found.")
 
 # ---------- Receipts ----------
 print()
 print("--- Receipts ---")
-for o in orders:
-    print("Ship to:", o["customer"], ",", o["address"])
+for order in orders:
+    print("Ship to:", order["customer"], ",", order["address"])
 
 # ---------- Low stock report ----------
 print()
 print("--- Low Stock ---")
-found = False
-for i in range(len(inventory)):
-    if inventory[i]["stock"] < inventory[i]["reorder_at"]:
-        print("REORDER:", inventory[i]["item"], "- only", inventory[i]["stock"], "left")
-        found = True
-if not found:
+low_stock_found = False
+for inventory_item in inventory:
+    if inventory_item["stock"] < inventory_item["reorder_at"]:
+        print("REORDER:", inventory_item["item"], "- only", inventory_item["stock"], "left")
+        low_stock_found = True
+if not low_stock_found:
     print("All stock levels look fine.")
